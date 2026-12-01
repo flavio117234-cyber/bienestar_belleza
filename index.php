@@ -1,7 +1,7 @@
 <?php
 /**
- * index.php — Directorio principal de negocios en Xalapa
- * Integrado con BD MySQL (bd_bienestar_belleza) y Sesiones de Usuario.
+- index.php — Directorio principal de negocios en Xalapa
+- Integrado con BD MySQL (bd_bienestar_belleza) y Sesiones de Usuario.
  */
 
 session_start();
@@ -10,8 +10,8 @@ require_once 'conexion/bd.php';
 date_default_timezone_set('America/Mexico_City');
 
 /* ------------------------------------------------------------------
- * 1. CONFIGURACIÓN GENERAL
- * ------------------------------------------------------------------ */
+- 1. CONFIGURACIÓN GENERAL
+- ------------------------------------------------------------------ */
 const NOMBRE_SITIO = 'Bienestar & Belleza';
 const CIUDAD       = 'Xalapa';
 const CIUDAD_LARGA = 'Xalapa, Veracruz';
@@ -28,8 +28,8 @@ $CATEGORIAS = [
 $POPULARES = ['Masajes', 'Corte de cabello', 'Uñas acrílicas', 'Barba'];
 
 /* ------------------------------------------------------------------
- * 2. AUTENTICACIÓN Y ESTADO DEL NEGOCIO
- * ------------------------------------------------------------------ */
+- 2. AUTENTICACIÓN Y ESTADO DEL NEGOCIO
+- ------------------------------------------------------------------ */
 $usuario_logueado = isset($_SESSION['usuario_id']);
 $nombre_usuario   = $usuario_logueado ? $_SESSION['usuario_nombre'] : '';
 $tipo_usuario     = $usuario_logueado ? $_SESSION['usuario_tipo'] : '';
@@ -53,8 +53,8 @@ if ($usuario_logueado && $tipo_usuario === 'profesional') {
 }
 
 /* ------------------------------------------------------------------
- * 3. CONSULTAS A LA BASE DE DATOS REAL
- * ------------------------------------------------------------------ */
+- 3. CONSULTAS A LA BASE DE DATOS REAL
+- ------------------------------------------------------------------ */
 $query_negocios = "
     SELECT 
         n.id, 
@@ -64,11 +64,14 @@ $query_negocios = "
         n.telefono, 
         n.horario, 
         n.foto_portada AS foto,
-        COALESCE(MIN(s.precio), 0) AS desde
+        COALESCE(MIN(s.precio), 0) AS desde,
+        COALESCE(ROUND(AVG(r.estrellas), 1), 0) AS rating,
+        COUNT(DISTINCT r.id) AS resenas
     FROM negocios n
     LEFT JOIN servicios s ON n.id = s.negocio_id
+    LEFT JOIN resenas r ON n.id = r.negocio_id
     GROUP BY n.id
-    ORDER BY n.id DESC
+    ORDER BY rating DESC, resenas DESC, n.id DESC
     LIMIT 8
 ";
 $resultado_negocios = $conexion->query($query_negocios);
@@ -76,16 +79,16 @@ $resultado_negocios = $conexion->query($query_negocios);
 $destacados = [];
 if ($resultado_negocios && $resultado_negocios->num_rows > 0) {
     while ($row = $resultado_negocios->fetch_assoc()) {
-        $row['cat'] = 'spa'; 
-        $row['rating'] = 4.8;
-        $row['resenas'] = 12;
-        $destacados[] = $row;
+        $row['cat']     = 'spa'; 
+        $row['rating']  = (float) $row['rating'];
+        $row['resenas'] = (int) $row['resenas'];
+        $destacados[]   = $row;
     }
 }
 
 /* ------------------------------------------------------------------
- * 4. FUNCIONES AUXILIARES
- * ------------------------------------------------------------------ */
+- 4. FUNCIONES AUXILIARES
+- ------------------------------------------------------------------ */
 function e($s): string
 {
     return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -171,6 +174,7 @@ section{padding:36px 0 0}
 .cs{font-size:13px;color:#64748B;margin-top:2px}
 .cm{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px}
 .ok{font-size:12px;font-weight:500;background:#DCFCE7;color:#166534;padding:3px 8px;border-radius:10px}
+.badge-new{font-size:12px;font-weight:700;background:#F0E6FC;color:#6D28B8;padding:3px 8px;border-radius:10px}
 .zonas{display:flex;flex-wrap:wrap;gap:10px}
 .zonas a{display:flex;align-items:center;gap:6px;height:44px;padding:0 16px;border:1px solid #DDD8F0;border-radius:22px;background:#fff;font-size:14px;font-weight:500}
 .zonas a:hover{border-color:#9048DB;color:#6D28B8}
@@ -317,7 +321,11 @@ section{padding:36px 0 0}
                 <b><?= e($n['nombre']) ?></b>
                 <div class="cs">📍 <?= e($n['colonia']) ?></div>
                 <div class="cm">
-                  <span>★ <?= number_format($n['rating'], 1) ?> (<?= (int) $n['resenas'] ?>)</span>
+                  <?php if ($n['resenas'] > 0): ?>
+                    <span><strong style="color:#F5A623;">★</strong> <?= number_format($n['rating'], 1) ?> (<?= $n['resenas'] ?>)</span>
+                  <?php else: ?>
+                    <span class="badge-new">Nuevo</span>
+                  <?php endif; ?>
                   <span class="ok">Abierto</span>
                 </div>
                 <div class="cs" style="margin-top:8px; font-weight:600; color:#9048DB;">

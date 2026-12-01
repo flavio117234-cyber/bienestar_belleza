@@ -20,9 +20,9 @@ $q      = trim((string) ($_GET['q'] ?? ''));
 $ciudad = trim((string) ($_GET['ciudad'] ?? 'Xalapa, Veracruz'));
 $pmin   = isset($_GET['pmin']) && $_GET['pmin'] !== '' ? soloNumero($_GET['pmin'], 0) : null;
 $pmax   = isset($_GET['pmax']) && $_GET['pmax'] !== '' ? soloNumero($_GET['pmax'], 2000) : null;
-$orden  = in_array($_GET['orden'] ?? '', ['recientes', 'precio'], true) ? $_GET['orden'] : 'recientes';
+$orden  = in_array($_GET['orden'] ?? '', ['recientes', 'precio', 'rating'], true) ? $_GET['orden'] : 'recientes';
 
-// 2. Consultar todos los negocios y el precio mínimo de sus servicios
+// 2. Consultar todos los negocios, precio mínimo de sus servicios y promedio de reseñas
 $sql = "
     SELECT 
         n.id, 
@@ -32,9 +32,12 @@ $sql = "
         n.horario, 
         n.foto_portada AS foto,
         COALESCE(MIN(s.precio), 0) AS desde,
-        GROUP_CONCAT(s.nombre_servicio SEPARATOR ' ') AS lista_servicios
+        GROUP_CONCAT(DISTINCT s.nombre_servicio SEPARATOR ' ') AS lista_servicios,
+        COALESCE(ROUND(AVG(r.estrellas), 1), 0) AS rating,
+        COUNT(DISTINCT r.id) AS resenas
     FROM negocios n
     LEFT JOIN servicios s ON n.id = s.negocio_id
+    LEFT JOIN resenas r ON n.id = r.negocio_id
     GROUP BY n.id
 ";
 $res = $conexion->query($sql);
@@ -42,6 +45,8 @@ $res = $conexion->query($sql);
 $todos = [];
 if ($res && $res->num_rows > 0) {
     while ($row = $res->fetch_assoc()) {
+        $row['rating']  = (float) $row['rating'];
+        $row['resenas'] = (int) $row['resenas'];
         $todos[] = $row;
     }
 }
@@ -63,6 +68,12 @@ $resultados = array_values(array_filter($todos, function ($n) use ($q, $pmin, $p
 usort($resultados, function ($a, $b) use ($orden) {
     if ($orden === 'precio') {
         return $a['desde'] <=> $b['desde'];
+    }
+    if ($orden === 'rating') {
+        if ($b['rating'] === $a['rating']) {
+            return $b['resenas'] <=> $a['resenas'];
+        }
+        return $b['rating'] <=> $a['rating'];
     }
     return $b['id'] <=> $a['id'];
 });
@@ -123,6 +134,7 @@ input[type=range]{accent-color:#9048DB;width:100%;margin:6px 0}
 .cs{font-size:13px;color:#64748B;margin-top:4px}
 .cm{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px}
 .ok{font-size:12px;font-weight:500;padding:3px 8px;border-radius:10px;background:#DCFCE7;color:#166534}
+.badge-new{font-size:12px;font-weight:700;background:#F0E6FC;color:#6D28B8;padding:3px 8px;border-radius:10px}
 .vacio{background:#fff;border:1px solid #E4E0F2;border-radius:16px;padding:40px 20px;text-align:center;color:#64748B}
 .vacio b{display:block;font-size:17px;color:#2D3748;margin-bottom:6px}
 .vacio a{display:inline-block;margin-top:14px;color:#9048DB;font-weight:700}
@@ -213,6 +225,7 @@ input[type=range]{accent-color:#9048DB;width:100%;margin:6px 0}
         <h1><?= $total ?> resultado<?= $total === 1 ? '' : 's' ?> en Xalapa</h1>
         <select class="sort" name="orden" aria-label="Ordenar por" onchange="this.form.submit()">
           <option value="recientes" <?= $orden === 'recientes' ? 'selected' : '' ?>>Más recientes</option>
+          <option value="rating" <?= $orden === 'rating' ? 'selected' : '' ?>>Mejor calificados</option>
           <option value="precio" <?= $orden === 'precio' ? 'selected' : '' ?>>Menor precio</option>
         </select>
       </div>
@@ -231,10 +244,15 @@ input[type=range]{accent-color:#9048DB;width:100%;margin:6px 0}
                 <b><?= e($n['nombre']) ?></b>
                 <div class="cs">📍 <?= e($n['direccion']) ?></div>
                 <div class="cm">
-                  <span style="font-size:12px; color:#64748B;">⏰ <?= e($n['horario'] ?: 'Consultar horario') ?></span>
+                  <?php if ($n['resenas'] > 0): ?>
+                    <span><strong style="color:#F5A623;">★</strong> <?= number_format($n['rating'], 1) ?> (<?= $n['resenas'] ?>)</span>
+                  <?php else: ?>
+                    <span class="badge-new">Nuevo</span>
+                  <?php endif; ?>
                   <span class="ok">Activo</span>
                 </div>
-                <div class="cs" style="margin-top:10px; font-weight:700; color:#9048DB;">
+                <div class="cs" style="font-size:12px; margin-top:6px;">⏰ <?= e($n['horario'] ?: 'Consultar horario') ?></div>
+                <div class="cs" style="margin-top:8px; font-weight:700; color:#9048DB;">
                   <?= $n['desde'] > 0 ? 'Desde ' . dinero($n['desde']) : 'Ver servicios' ?>
                 </div>
               </div>

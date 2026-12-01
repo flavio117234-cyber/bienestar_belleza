@@ -1,59 +1,43 @@
-CREATE TABLE usuarios (
+CREATE DATABASE IF NOT EXISTS bd_bienestar_belleza CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE bd_bienestar_belleza;
+
+-- 1. Tabla de Usuarios
+CREATE TABLE IF NOT EXISTS usuarios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
     correo VARCHAR(100) NOT NULL UNIQUE,
-    contrasena VARCHAR(255) NOT NULL,
-    tipo_usuario ENUM('cliente', 'profesional') NOT NULL,
-    foto_perfil VARCHAR(255) DEFAULT 'default_avatar.png',
-    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+    password VARCHAR(255) NOT NULL,
+    rol ENUM('cliente', 'profesional') DEFAULT 'cliente',
+    foto_perfil VARCHAR(255) DEFAULT 'default_user.png',
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE negocios (
+-- 2. Tabla de Negocios / Establecimientos
+CREATE TABLE IF NOT EXISTS negocios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     usuario_id INT NOT NULL,
     nombre_negocio VARCHAR(150) NOT NULL,
     descripcion TEXT,
     direccion VARCHAR(255) NOT NULL,
-    telefono VARCHAR(20),
-    horario VARCHAR(255) DEFAULT 'Lunes a Sábado de 9:00 AM a 7:00 PM',
+    telefono VARCHAR(20) NOT NULL,
+    horario VARCHAR(150) DEFAULT NULL,
     foto_portada VARCHAR(255) DEFAULT 'default_negocio.png',
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE servicios (
+-- 3. Tabla de Servicios
+CREATE TABLE IF NOT EXISTS servicios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT NOT NULL,
-    nombre_servicio VARCHAR(100) NOT NULL,
+    nombre_servicio VARCHAR(150) NOT NULL,
     descripcion TEXT,
-    precio DECIMAL(10, 2) NOT NULL,
-    duracion_minutos INT NOT NULL,
+    precio DECIMAL(10,2) NOT NULL,
+    duracion_minutos INT DEFAULT 30,
     FOREIGN KEY (negocio_id) REFERENCES negocios(id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE reservas (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    cliente_id INT NOT NULL,
-    servicio_id INT NOT NULL,
-    fecha_reserva DATE NOT NULL,
-    hora_reserva TIME NOT NULL,
-    estado ENUM('pendiente', 'confirmada', 'cancelada') DEFAULT 'pendiente',
-    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (cliente_id) REFERENCES usuarios(id) ON DELETE CASCADE,
-    FOREIGN KEY (servicio_id) REFERENCES servicios(id) ON DELETE CASCADE
-);
-
-CREATE TABLE resenas (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    cliente_id INT NOT NULL,
-    negocio_id INT NOT NULL,
-    calificacion INT CHECK (calificacion BETWEEN 1 AND 5),
-    comentario TEXT,
-    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (cliente_id) REFERENCES usuarios(id) ON DELETE CASCADE,
-    FOREIGN KEY (negocio_id) REFERENCES negocios(id) ON DELETE CASCADE
-);
-
--- Tabla de Citas / Reservaciones
+-- 4. Tabla de Citas / Reservaciones
 CREATE TABLE IF NOT EXISTS citas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     cliente_id INT NOT NULL,
@@ -69,6 +53,7 @@ CREATE TABLE IF NOT EXISTS citas (
     FOREIGN KEY (servicio_id) REFERENCES servicios(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- 5. Tabla de Reseñas
 CREATE TABLE IF NOT EXISTS resenas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     negocio_id INT NOT NULL,
@@ -83,6 +68,7 @@ CREATE TABLE IF NOT EXISTS resenas (
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- 6. Tabla de Fotos de Reseñas
 CREATE TABLE IF NOT EXISTS resena_fotos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     resena_id INT NOT NULL,
