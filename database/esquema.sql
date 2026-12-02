@@ -6,8 +6,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
     correo VARCHAR(100) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    rol ENUM('cliente', 'profesional') DEFAULT 'cliente',
+    contrasena VARCHAR(255) NOT NULL,
+    tipo_usuario ENUM('cliente', 'profesional') DEFAULT 'cliente',
     foto_perfil VARCHAR(255) DEFAULT 'default_user.png',
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
